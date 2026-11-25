@@ -1,15 +1,23 @@
 function Customers({ cartQuantity, onSubmitOrder, onBack, isSubmitting, errorMessage }) {
-  function handleSubmit(event) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+ async function handleSubmit(event) {
+  event.preventDefault();
 
-    onSubmitOrder({
-      name: String(formData.get('name')),
-      email: String(formData.get('email')),
-      address: String(formData.get('address')),
-      phone: String(formData.get('phone')),
-    });
-  }
+  const formData = new FormData(event.currentTarget);
+
+  const customer = {
+    name: String(formData.get("name")).trim(),
+    email: String(formData.get("email")).trim(),
+    address: String(formData.get("address")).trim(),
+    phone: String(formData.get("phone")).trim(),
+  };
+
+ onSubmitOrder({
+  name: String(formData.get('name')),
+  email: String(formData.get('email')),
+  address: String(formData.get('address')),
+  phone: String(formData.get('phone')),
+});
+}
 
   return (
     <section

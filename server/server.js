@@ -1,92 +1,175 @@
-import express from 'express';
-import { MongoClient } from 'mongodb';
-import dotenv from 'dotenv';
-import { fileURLToPath } from 'node:url';
 
-dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
+import express from "express";
+import { MongoClient } from "mongodb";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
+
+// Load environment variables
+dotenv.config({
+  path: fileURLToPath(new URL("./.env", import.meta.url))
+});
 
 const mongoUri = process.env.MONGODB_URI;
 
 if (!mongoUri) {
-  throw new Error('MONGODB_URI must be set in server/.env');
+  throw new Error("MONGODB_URI is missing in server/.env");
 }
 
 const port = Number(process.env.PORT || 5000);
 const client = new MongoClient(mongoUri);
+
 const app = express();
+
 let database;
 let orders;
 
-app.use(express.json({ limit: '16kb' }));
+// Middleware
+app.use(express.json({ limit: "16kb" }));
 
-app.get('/api/health', async (_request, response) => {
+// Check MongoDB connection
+app.get("/api/health", async (req, res) => {
   try {
+    if (!database) {
+      return res.status(503).json({
+        status: "error",
+        database: "not connected"
+      });
+    }
+
     await database.command({ ping: 1 });
-    response.json({ status: 'ok', database: 'connected' });
+
+    res.json({
+      status: "ok",
+      database: "connected"
+    });
+
   } catch (error) {
-    console.error('MongoDB health check failed:', error.message);
-    response.status(503).json({ error: 'Database is unavailable' });
+    console.error("Health check failed:", error.message);
+
+    res.status(503).json({
+      error: "MongoDB is unavailable"
+    });
   }
 });
 
-app.post('/api/orders', async (request, response) => {
-  const { customer, product, quantity } = request.body ?? {};
-  const validCustomer =
-    customer &&
-    ['name', 'email', 'address', 'phone'].every(
-      (field) => typeof customer[field] === 'string' && customer[field].trim().length > 0,
-    );
-  const validProduct =
-    product &&
-    ['id', 'title', 'image', 'price'].every(
-      (field) => typeof product[field] === 'string' && product[field].trim().length > 0,
-    );
-
-  if (!validCustomer || !validProduct || !Number.isSafeInteger(quantity) || quantity < 1) {
-    response.status(400).json({ error: 'Valid customer, product, and quantity are required' });
-    return;
-  }
-
-  const order = {
-    customer: {
-      name: customer.name.trim(),
-      email: customer.email.trim(),
-      address: customer.address.trim(),
-      phone: customer.phone.trim(),
-    },
-    product: {
-      id: product.id.trim(),
-      title: product.title.trim(),
-      image: product.image.trim(),
-      price: product.price.trim(),
-    },
-    quantity,
-    createdAt: new Date(),
-  };
-
+// Save customer order
+app.post("/api/orders", async (req, res) => {
   try {
+    const { customer, product, quantity } = req.body ?? {};
+
+    // Validate customer
+    const validCustomer =
+      customer &&
+      ["name", "email", "address", "phone"].every(
+        (field) =>
+          typeof customer[field] === "string" &&
+          customer[field].trim().length > 0
+      );
+
+    // Validate product
+    const validProduct =
+      product &&
+      ["id", "title", "image"].every(
+        (field) =>
+          typeof product[field] === "string" &&
+          product[field].trim().length > 0
+      ) &&
+      product.price !== undefined &&
+      product.price !== null &&
+      String(product.price).trim() !== "" &&
+      Number.isFinite(Number(product.price)) &&
+      Number(product.price) >= 0;
+
+    // Validate quantity
+    const validQuantity =
+      Number.isSafeInteger(quantity) && quantity >= 1;
+
+    // Return validation error
+    if (!validCustomer || !validProduct || !validQuantity) {
+      return res.status(400).json({
+        error: "Valid customer, product, and quantity are required.",
+        details: {
+          validCustomer: Boolean(validCustomer),
+          validProduct: Boolean(validProduct),
+          validQuantity: Boolean(validQuantity)
+        }
+      });
+    }
+
+    // Prepare order
+    const price = Number(product.price);
+
+    const order = {
+      customer: {
+        name: customer.name.trim(),
+        email: customer.email.trim(),
+        address: customer.address.trim(),
+        phone: customer.phone.trim()
+      },
+
+      product: {
+        id: product.id.trim(),
+        title: product.title.trim(),
+        image: product.image.trim(),
+        price: price
+      },
+
+      quantity: quantity,
+
+      totalAmount: price * quantity,
+
+      status: "Pending",
+
+      createdAt: new Date()
+    };
+
+    // Save order to MongoDB
     const result = await orders.insertOne(order);
-    response.status(201).json({ ...order, id: result.insertedId.toString() });
+
+    res.status(201).json({
+      success: true,
+      message: "Order saved successfully!",
+      order: {
+        ...order,
+        id: result.insertedId.toString()
+      }
+    });
+
   } catch (error) {
-    console.error('Failed to save order to MongoDB:', error.message);
-    response.status(500).json({ error: 'Could not save your order. Please try again.' });
+    console.error("Failed to save order:", error);
+
+    res.status(500).json({
+      error: "Could not save your order. Please try again."
+    });
   }
 });
 
+// Start backend
 async function startServer() {
-  await client.connect();
-  database = process.env.MONGODB_DB
-    ? client.db(process.env.MONGODB_DB)
-    : client.db();
-  await database.command({ ping: 1 });
-  orders = database.collection('orders');
+  try {
+    await client.connect();
 
-  app.listen(port, () => {
-    console.log(`API listening on port ${port}; MongoDB connected`);
-  });
+    database = process.env.MONGODB_DB
+      ? client.db(process.env.MONGODB_DB)
+      : client.db();
+
+    await database.command({ ping: 1 });
+
+    orders = database.collection("orders");
+
+    app.listen(port, () => {
+      console.log("--------------------------------");
+      console.log(`API running on port ${port}`);
+      console.log("MongoDB connected successfully");
+      console.log(`Database: ${database.databaseName}`);
+      console.log("Collection: orders");
+      console.log("--------------------------------");
+    });
+
+  } catch (error) {
+    console.error("MongoDB connection failed:", error);
+    process.exit(1);
+  }
 }
 
-startServer().catch((error) => {
-  console.error('Unable to start the API server:', error.message);
-  process.exitCode = 1;
-});
+startServer();
