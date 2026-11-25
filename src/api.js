@@ -1,8 +1,6 @@
 
-const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-
 export async function saveOrder(order) {
-  const response = await fetch(`${API_URL}/api/orders`, {
+  const response = await fetch('/api/orders', {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -10,10 +8,14 @@ export async function saveOrder(order) {
     body: JSON.stringify(order),
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(data.error || "Order submission failed");
+    throw new Error(data?.error || `Order submission failed (${response.status})`);
+  }
+
+  if (!data) {
+    throw new Error('The orders API returned an invalid response.');
   }
 
   return data;

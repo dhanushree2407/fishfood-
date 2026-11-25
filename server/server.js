@@ -15,7 +15,7 @@ app.use(express.json({ limit: '16kb' }));
 app.get('/api/health', async (_request, response) => {
   try {
     await database.command({ ping: 1 });
-    response.json({ status: 'ok', database: 'connected' });
+    response.json({ status: 'ok', database: database.databaseName });
   } catch (error) {
     console.error('MongoDB health check failed:', error.message);
     response.status(503).json({ error: 'MongoDB is unavailable' });

@@ -9,7 +9,10 @@ export default async function handler(request, response) {
   try {
     const database = await getDatabase();
     await database.command({ ping: 1 });
-    return response.json({ status: 'ok', database: 'connected' });
+    return response.json({
+      status: 'ok',
+      database: database.databaseName,
+    });
   } catch (error) {
     console.error('MongoDB health check failed:', error.message);
     return response.status(503).json({ error: 'MongoDB is unavailable' });
