@@ -15,9 +15,8 @@ export async function getDatabase() {
 
   try {
     const client = await mongoGlobal.mongoClientPromise;
-    return process.env.MONGODB_DB
-      ? client.db(process.env.MONGODB_DB)
-      : client.db();
+    const databaseName = process.env.MONGODB_DB?.trim() || 'foodapp';
+    return client.db(databaseName);
   } catch (error) {
     mongoGlobal.mongoClientPromise = undefined;
     throw error;
