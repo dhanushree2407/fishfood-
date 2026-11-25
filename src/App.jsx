@@ -5,6 +5,7 @@ import About from './About.jsx';
 import Contact from './contact.jsx';
 import Customers from './coustomers.jsx';
 import Profile from './profile.jsx';
+import { saveOrder } from './api.js';
 
 const navigation = [
   { name: 'Home', href: '#home' },
@@ -86,11 +87,6 @@ function App() {
     setOrderSubmissionError('');
 
     try {
-      // Convert product price into a number
-      const numericPrice = Number(
-        String(product.price).replace(/[^\d.]/g, '')
-      );
-
       // Prepare order data
       const orderData = {
         customer: {
@@ -104,7 +100,7 @@ function App() {
           id: String(product.id ?? ''),
           title: String(product.title ?? ''),
           image: String(product.image ?? ''),
-          price: numericPrice,
+          price: String(product.price ?? '').trim(),
         },
 
         quantity: Number(cartQuantity),
@@ -114,35 +110,17 @@ function App() {
       if (
         !orderData.product.id ||
         !orderData.product.title ||
-        !Number.isFinite(numericPrice) ||
-        numericPrice < 0 ||
+        !orderData.product.price ||
         !Number.isSafeInteger(orderData.quantity) ||
         orderData.quantity < 1
       ) {
         throw new Error(
-          'Product ID, title, valid price, and quantity are required.'
+          'Product ID, title, price, and quantity are required.'
         );
       }
 
       // Send order to backend
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-
-        headers: {
-          'Content-Type': 'application/json',
-        },
-
-        body: JSON.stringify(orderData),
-      });
-
-      const savedOrder = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        throw new Error(
-          savedOrder?.error ||
-          'Could not save your order. Please try again.'
-        );
-      }
+      const savedOrder = await saveOrder(orderData);
 
       // Correctly read the order returned by server.js
       const order = savedOrder?.order;

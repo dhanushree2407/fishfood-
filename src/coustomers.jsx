@@ -1,5 +1,5 @@
 function Customers({ cartQuantity, onSubmitOrder, onBack, isSubmitting, errorMessage }) {
- async function handleSubmit(event) {
+ function handleSubmit(event) {
   event.preventDefault();
 
   const formData = new FormData(event.currentTarget);
@@ -11,12 +11,7 @@ function Customers({ cartQuantity, onSubmitOrder, onBack, isSubmitting, errorMes
     phone: String(formData.get("phone")).trim(),
   };
 
- onSubmitOrder({
-  name: String(formData.get('name')),
-  email: String(formData.get('email')),
-  address: String(formData.get('address')),
-  phone: String(formData.get('phone')),
-});
+  onSubmitOrder(customer);
 }
 
   return (
