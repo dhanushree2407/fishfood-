@@ -10,7 +10,11 @@ export async function getDatabase() {
   }
 
   if (!mongoGlobal.mongoClientPromise) {
-    mongoGlobal.mongoClientPromise = new MongoClient(uri).connect();
+    const client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 8000,
+      maxPoolSize: 5,
+    });
+    mongoGlobal.mongoClientPromise = client.connect();
   }
 
   try {

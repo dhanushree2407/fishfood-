@@ -8,15 +8,20 @@ export default async function handler(request, response) {
   }
 
   try {
+    let body = request.body;
+    if (typeof body === 'string') body = JSON.parse(body);
+
     const database = await getDatabase();
-    const savedOrder = await insertOrder(database, request.body);
+    const savedOrder = await insertOrder(database, body);
     return response.status(201).json(savedOrder);
   } catch (error) {
     if (error instanceof OrderValidationError) {
       return response.status(400).json({ error: error.message });
     }
 
-    console.error('Failed to save order:', error.message);
-    return response.status(500).json({ error: 'Could not save your order. Please try again.' });
+    console.error('Failed to save order:', error);
+    return response.status(500).json({
+      error: 'Could not save your order. Please try again.',
+    });
   }
 }
